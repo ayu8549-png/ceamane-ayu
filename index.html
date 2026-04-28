@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ケアマネ 期間管理</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f0ede8; --white: #ffffff; --ink: #1a1612; --ink2: #5c5650; --ink3: #9c958e;
+  --accent: #2d6a4f; --accent-light: #e8f5ee;
+  --warn: #d97706; --warn-light: #fef3c7;
+  --danger: #c0392b; --danger-light: #fde8e6;
+  --border: #e2ddd6; --radius: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; font-size: 14px; }
+header { background: var(--accent); color: #fff; padding: 0 20px; height: 54px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(45,106,79,0.3); }
+header h1 { font-size: 15px; font-weight: 700; }
+.today-label { font-size: 12px; opacity: 0.8; }
+main { max-width: 960px; margin: 0 auto; padding: 20px 12px 80px; }
+.alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.alert { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; border-left: 4px solid; }
+.alert.danger { background: var(--danger-light); border-color: var(--danger); color: var(--danger); }
+.alert.warn { background: var(--warn-light); border-color: var(--warn); color: var(--warn); }
+.alert .cnt { background: currentColor; color: #fff; border-radius: 20px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.stats { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.stat { flex: 1; min-width: 90px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; text-align: center; }
+.stat .v { font-family: 'DM Mono', monospace; font-size: 22px; line-height: 1; margin-bottom: 3px; }
+.stat .l { font-size: 11px; color: var(--ink3); }
+.stat.danger .v { color: var(--danger); }
+.stat.warn .v { color: var(--warn); }
+.stat.ok .v { color: var(--accent); }
+.toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.search { flex: 1; min-width: 160px; background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 8px 34px; font-size: 13px; font-family: inherit; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%239c958e' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 10px center; }
+.search:focus { border-color: var(--accent); }
+.flt { background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none; }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 8px 16px; border-radius: 8px; border: none; font-size: 13px; font-family: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--ink2); }
+.table-wrap { background: var(--white); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: #f7f4f0; border-bottom: 2px solid var(--border); }
+thead th { padding: 11px 12px; text-align: left; font-size: 11px; font-weight: 700; color: var(--ink3); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:active { background: #f7f4f0; }
+tbody td { padding: 11px 12px; vertical-align: middle; }
+.uname { font-weight: 700; font-size: 14px; }
+.hint { font-size: 10px; color: var(--ink3); margin-top: 2px; }
+.lv { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.lv-s1 { background: #e0f2fe; color: #0369a1; }
+.lv-s2 { background: #bae6fd; color: #075985; }
+.lv-1 { background: #fef9c3; color: #854d0e; }
+.lv-2 { background: #fed7aa; color: #9a3412; }
+.lv-3 { background: #fecaca; color: #991b1b; }
+.lv-4 { background: #f3c6c6; color: #7f1d1d; }
+.lv-5 { background: #e9b3b3; color: #6b0000; }
+.lv-no { background: #f0ede8; color: var(--ink3); }
+.pcell { display: flex; flex-direction: column; gap: 2px; }
+.prow { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.plbl { font-size: 10px; font-weight: 700; color: var(--ink3); min-width: 24px; }
+.pdate { font-family: 'DM Mono', monospace; font-size: 12px; }
+.pill { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+.pill.ok { background: var(--accent-light); color: var(--accent); }
+.pill.warn { background: var(--warn-light); color: var(--warn); }
+.pill.danger { background: var(--danger-light); color: var(--danger); }
+.pill.neutral { background: #f0ede8; color: var(--ink3); }
+.dnum { font-family: 'DM Mono', monospace; font-size: 12px; text-align: right; }
+.dnum.ok { color: var(--accent); }
+.dnum.warn { color: var(--warn); }
+.dnum.danger { color: var(--danger); font-weight: 700; }
+.empty td { padding: 40px; text-align: center; color: var(--ink3); font-size: 13px; }
+.ov { position: fixed; inset: 0; background: rgba(26,22,18,0.45); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.ov.open { opacity: 1; pointer-events: all; }
+.modal { background: var(--white); border-radius: 14px; padding: 24px; width: 100%; max-width: 460px; transform: translateY(12px); transition: transform 0.2s; }
+.ov.open .modal { transform: translateY(0); }
+.modal h2 { font-size: 15px; font-weight: 700; margin-bottom: 18px; }
+.fgrid { display: flex; flex-direction: column; gap: 12px; }
+.frow { display: flex; gap: 10px; }
+.fg { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.fg label { font-size: 10px; font-weight: 700; color: var(--ink3); letter-spacing: 0.05em; text-transform: uppercase; }
+.fg input, .fg select { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none; }
+.fg input:focus, .fg select:focus { border-color: var(--accent); background: #fff; }
+.fdiv { border: none; border-top: 1px solid var(--border); }
+.fsec { font-size: 10px; font-weight: 700; color: var(--ink3); letter-spacing: 0.06em; text-transform: uppercase; }
+.mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.sov { position: fixed; inset: 0; background: rgba(26,22,18,0.45); z-index: 300; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.sov.open { opacity: 1; pointer-events: all; }
+.sheet { background: var(--white); border-radius: 16px 16px 0 0; padding: 14px 14px 36px; width: 100%; max-width: 480px; transform: translateY(100%); transition: transform 0.25s cubic-bezier(.22,.68,0,1.2); }
+.sov.open .sheet { transform: translateY(0); }
+.stitle { font-size: 14px; font-weight: 700; text-align: center; padding: 6px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.sbtn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 12px; border: none; background: transparent; border-radius: 10px; font-size: 15px; font-family: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.sbtn:active { background: var(--bg); }
+.sbtn.red { color: var(--danger); }
+.ssep { border: none; border-top: 1px solid var(--border); margin: 6px 0; }
+.si { font-size: 18px; width: 26px; text-align: center; }
+.confirm-msg { text-align: center; padding: 10px 0 16px; font-size: 14px; color: var(--ink2); }
+.sbtn.yes { justify-content: center; font-weight: 700; background: var(--danger-light); color: var(--danger); margin-bottom: 4px; }
+.sbtn.no { justify-content: center; }
+@media (max-width: 600px) { .hide-sm { display: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>📋 ケアマネ 期間管理</h1>
+  <span class="today-label" id="todayLbl"></span>
+</header>
+<main>
+  <div class="alerts" id="alerts"></div>
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <input class="search" id="searchQ" type="text" placeholder="利用者名で検索…">
+    <select class="flt" id="flt">
+      <option value="all">すべて</option>
+      <option value="danger">期限切れ</option>
+      <option value="warn">30日以内</option>
+      <option value="ok">余裕あり</option>
+    </select>
+    <button class="btn btn-primary" id="addBtn">＋ 追加</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>利用者名</th>
+          <th class="hide-sm">介護度</th>
+          <th>短期目標</th>
+          <th>長期目標</th>
+          <th>認定期間</th>
+          <th class="hide-sm" style="text-align:right">最短残日数</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</main>
+<div class="ov" id="modalOv">
+  <div class="modal">
+    <h2 id="modalTitle">利用者を追加</h2>
+    <div class="fgrid">
+      <div class="frow">
+        <div class="fg"><label>利用者名</label><input type="text" id="f-name" placeholder="山田 花子"></div>
+        <div class="fg" style="max-width:110px"><label>介護度</label>
+          <select id="f-lv">
+            <option value="">―</option>
+            <option>要支援1</option><option>要支援2</option>
+            <option>要介護1</option><option>要介護2</option>
+            <option>要介護3</option><option>要介護4</option><option>要介護5</option>
+          </select>
+        </div>
+      </div>
+      <hr class="fdiv"><div class="fsec">📌 短期目標</div>
+      <div class="frow">
+        <div class="fg"><label>開始日</label><input type="date" id="f-ss"></div>
+        <div class="fg"><label>終了日</label><input type="date" id="f-se"></div>
+      </div>
+      <hr class="fdiv"><div class="fsec">🎯 長期目標</div>
+      <div class="frow">
+        <div class="fg"><label>開始日</label><input type="date" id="f-ls"></div>
+        <div class="fg"><label>終了日</label><input type="date" id="f-le"></div>
+      </div>
+      <hr class="fdiv"><div class="fsec">🏥 認定期間</div>
+      <div class="frow">
+        <div class="fg"><label>開始日</label><input type="date" id="f-cs"></div>
+        <div class="fg"><label>終了日</label><input type="date" id="f-ce"></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" id="modalCancel">キャンセル</button>
+      <button class="btn btn-primary" id="modalSave">保存する</button>
+    </div>
+  </div>
+</div>
+<div class="sov" id="sheetOv">
+  <div class="sheet">
+    <div class="stitle" id="sheetTitle"></div>
+    <div id="sheetMain">
+      <button class="sbtn" id="btnEdit"><span class="si">✏️</span>編集する</button>
+      <button class="sbtn red" id="btnDel"><span class="si">🗑️</span>削除する</button>
+      <hr class="ssep">
+      <button class="sbtn" id="btnCancel"><span class="si">✕</span>キャンセル</button>
+    </div>
+    <div id="sheetConfirm" style="display:none">
+      <div class="confirm-msg">本当に削除しますか？</div>
+      <button class="sbtn yes" id="btnYes">🗑️　削除する</button>
+      <button class="sbtn no" id="btnNo">← 戻る</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var users=[];
+  var editId=null;
+  var sheetId=null;
+  try{users=JSON.parse(localStorage.getItem('cm_users')||'[]');}catch(e){users=[];}
+  var today=new Date();today.setHours(0,0,0,0);
+  function save(){try{localStorage.setItem('cm_users',JSON.stringify(users));}catch(e){}}
+  function daysLeft(s){if(!s)return null;var d=new Date(s);d.setHours(0,0,0,0);return Math.ceil((d-today)/86400000);}
+  function statusOf(n){if(n===null)return 'neutral';return n<0?'danger':n<=30?'warn':'ok';}
+  function statusLabel(n){if(n===null)return '―';if(n<0)return Math.abs(n)+'日超過';if(n===0)return '本日期限';return '残'+n+'日';}
+  function fmt(s){if(!s)return '―';var p=s.split('-');return p[0]+'/'+p[1]+'/'+p[2];}
+  function minDays(u){var arr=[u.se,u.le,u.ce].filter(Boolean).map(daysLeft).filter(function(x){return x!==null;});return arr.length?Math.min.apply(null,arr):null;}
+  function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function lvBadge(lv){var map={'要支援1':'lv-s1','要支援2':'lv-s2','要介護1':'lv-1','要介護2':'lv-2','要介護3':'lv-3','要介護4':'lv-4','要介護5':'lv-5'};return '<span class="lv '+(map[lv]||'lv-no')+'">'+esc(lv||'―')+'</span>';}
+  if(users.length===0){
+    function ds(n){var d=new Date(today);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+    users=[
+      {id:1,name:'山田 花子',lv:'要介護2',ss:ds(-60),se:ds(-5),ls:ds(-60),le:ds(120),cs:ds(-120),ce:ds(240)},
+      {id:2,name:'鈴木 一郎',lv:'要介護3',ss:ds(-30),se:ds(20),ls:ds(-30),le:ds(150),cs:ds(-90),ce:ds(90)},
+      {id:3,name:'佐藤 美恵',lv:'要支援2',ss:ds(-90),se:ds(60),ls:ds(-90),le:ds(180),cs:ds(-180),ce:ds(365)},
+      {id:4,name:'田中 健二',lv:'要介護4',ss:ds(-45),se:ds(7),ls:ds(-45),le:ds(90),cs:ds(-60),ce:ds(25)},
+      {id:5,name:'高橋 清子',lv:'要介護1',ss:ds(-20),se:ds(45),ls:ds(-20),le:ds(200),cs:ds(-30),ce:ds(180)},
+    ];
+    save();
+  }
+  var wdays=['日','月','火','水','木','金','土'];
+  document.getElementById('todayLbl').textContent=today.getFullYear()+'/'+String(today.getMonth()+1).padStart(2,'0')+'/'+String(today.getDate()).padStart(2,'0')+'（'+wdays[today.getDay()]+'）';
+  function render(){
+    var q=document.getElementById('searchQ').value.trim().toLowerCase();
+    var flt=document.getElementById('flt').value;
+    var list=users.filter(function(u){return !q||u.name.toLowerCase().indexOf(q)>=0;});
+    if(flt!=='all')list=list.filter(function(u){return statusOf(minDays(u))===flt;});
+    list.sort(function(a,b){return(minDays(a)!==null?minDays(a):9999)-(minDays(b)!==null?minDays(b):9999);});
+    renderAlerts();renderStats();renderTable(list);
+  }
+  function renderAlerts(){
+    var expired=[],near=[];
+    users.forEach(function(u){[{k:'se',l:'短期目標'},{k:'le',l:'長期目標'},{k:'ce',l:'認定期間'}].forEach(function(f){var n=daysLeft(u[f.k]);if(n===null)return;if(n<0)expired.push(u.name+'（'+f.l+'）');else if(n<=30)near.push(u.name+'（'+f.l+'、残'+n+'日）');});});
+    var el=document.getElementById('alerts');el.innerHTML='';
+    if(expired.length)el.innerHTML+='<div class="alert danger"><span>🔴</span><span class="cnt">'+expired.length+'件</span><span>期限切れ：'+expired.slice(0,3).join('、')+(expired.length>3?'…':'')+'</span></div>';
+    if(near.length)el.innerHTML+='<div class="alert warn"><span>🟡</span><span class="cnt">'+near.length+'件</span><span>30日以内：'+near.slice(0,3).join('、')+(near.length>3?'…':'')+'</span></div>';
+  }
+  function renderStats(){
+    var total=users.length,danger=0,warn=0,ok=0;
+    users.forEach(function(u){var s=statusOf(minDays(u));if(s==='danger')danger++;else if(s==='warn')warn++;else if(s==='ok')ok++;});
+    document.getElementById('stats').innerHTML='<div class="stat"><div class="v">'+total+'</div><div class="l">利用者数</div></div><div class="stat danger"><div class="v">'+danger+'</div><div class="l">期限切れ</div></div><div class="stat warn"><div class="v">'+warn+'</div><div class="l">30日以内</div></div><div class="stat ok"><div class="v">'+ok+'</div><div class="l">余裕あり</div></div>';
+  }
+  function renderTable(list){
+    var tbody=document.getElementById('tbody');
+    if(!list.length){tbody.innerHTML='<tr class="empty"><td colspan="6">該当する利用者がいません</td></tr>';return;}
+    var html='';
+    list.forEach(function(u){
+      var sn=daysLeft(u.se),ln=daysLeft(u.le),cn=daysLeft(u.ce),mn=minDays(u);
+      html+='<tr data-id="'+u.id+'"><td><div class="uname">'+esc(u.name)+'</div><div class="hint">タップして操作</div></td><td class="hide-sm" style="text-align:center">'+lvBadge(u.lv)+'</td><td><div class="pcell"><div class="prow"><span class="plbl">開始</span><span class="pdate">'+fmt(u.ss)+'</span></div><div class="prow"><span class="plbl">終了</span><span class="pdate">'+fmt(u.se)+'</span>'+(u.se?'<span class="pill '+statusOf(sn)+'">'+statusLabel(sn)+'</span>':'')+'</div></div></td><td><div class="pcell"><div class="prow"><span class="plbl">開始</span><span class="pdate">'+fmt(u.ls)+'</span></div><div class="prow"><span class="plbl">終了</span><span class="pdate">'+fmt(u.le)+'</span>'+(u.le?'<span class="pill '+statusOf(ln)+'">'+statusLabel(ln)+'</span>':'')+'</div></div></td><td><div class="pcell"><div class="prow"><span class="plbl">開始</span><span class="pdate">'+fmt(u.cs)+'</span></div><div class="prow"><span class="plbl">終了</span><span class="pdate">'+fmt(u.ce)+'</span>'+(u.ce?'<span class="pill '+statusOf(cn)+'">'+statusLabel(cn)+'</span>':'')+'</div></div></td><td class="hide-sm"><div class="dnum '+statusOf(mn)+'">'+statusLabel(mn)+'</div></td></tr>';
+    });
+    tbody.innerHTML=html;
+    var rows=tbody.querySelectorAll('tr[data-id]');
+    for(var i=0;i<rows.length;i++){(function(row){row.addEventListener('click',function(){openSheet(parseInt(row.getAttribute('data-id')));});})(rows[i]);}
+  }
+  function openModal(id){
+    editId=id;
+    document.getElementById('modalTitle').textContent=id?'利用者を編集':'利用者を追加';
+    var u=id?users.filter(function(x){return x.id===id;})[0]:null;
+    document.getElementById('f-name').value=u?u.name:'';
+    document.getElementById('f-lv').value=u?(u.lv||''):'';
+    document.getElementById('f-ss').value=u?(u.ss||''):'';
+    document.getElementById('f-se').value=u?(u.se||''):'';
+    document.getElementById('f-ls').value=u?(u.ls||''):'';
+    document.getElementById('f-le').value=u?(u.le||''):'';
+    document.getElementById('f-cs').value=u?(u.cs||''):'';
+    document.getElementById('f-ce').value=u?(u.ce||''):'';
+    document.getElementById('modalOv').classList.add('open');
+  }
+  function closeModal(){document.getElementById('modalOv').classList.remove('open');}
+  function saveUser(){
+    var name=document.getElementById('f-name').value.trim();
+    if(!name){alert('利用者名を入力してください');return;}
+    var data={name:name,lv:document.getElementById('f-lv').value,ss:document.getElementById('f-ss').value,se:document.getElementById('f-se').value,ls:document.getElementById('f-ls').value,le:document.getElementById('f-le').value,cs:document.getElementById('f-cs').value,ce:document.getElementById('f-ce').value};
+    if(editId){for(var i=0;i<users.length;i++){if(users[i].id===editId){users[i]=Object.assign({},users[i],data);break;}}}
+    else{data.id=Date.now();users.push(data);}
+    save();closeModal();render();
+  }
+  document.getElementById('addBtn').addEventListener('click',function(){openModal(null);});
+  document.getElementById('modalCancel').addEventListener('click',closeModal);
+  document.getElementById('modalSave').addEventListener('click',saveUser);
+  document.getElementById('modalOv').addEventListener('click',function(e){if(e.target===this)closeModal();});
+  function openSheet(id){
+    sheetId=id;
+    var u=users.filter(function(x){return x.id===id;})[0];
+    if(!u)return;
+    document.getElementById('sheetTitle').textContent=u.name+(u.lv?'　'+u.lv:'');
+    document.getElementById('sheetMain').style.display='';
+    document.getElementById('sheetConfirm').style.display='none';
+    document.getElementById('sheetOv').classList.add('open');
+  }
+  function closeSheet(){document.getElementById('sheetOv').classList.remove('open');sheetId=null;}
+  document.getElementById('sheetOv').addEventListener('click',function(e){if(e.target===this)closeSheet();});
+  document.getElementById('btnCancel').addEventListener('click',closeSheet);
+  document.getElementById('btnEdit').addEventListener('click',function(){var id=sheetId;closeSheet();openModal(id);});
+  document.getElementById('btnDel').addEventListener('click',function(){document.getElementById('sheetMain').style.display='none';document.getElementById('sheetConfirm').style.display='';});
+  document.getElementById('btnNo').addEventListener('click',function(){document.getElementById('sheetMain').style.display='';document.getElementById('sheetConfirm').style.display='none';});
+  document.getElementById('btnYes').addEventListener('click',function(){
+    var id=sheetId;
+    var newArr=[];
+    for(var i=0;i<users.length;i++){if(users[i].id!==id)newArr.push(users[i]);}
+    users=newArr;
+    save();closeSheet();render();
+  });
+  document.getElementById('searchQ').addEventListener('input',render);
+  document.getElementById('flt').addEventListener('change',render);
+  render();
+})();
+</script>
+</body>
+</html>
